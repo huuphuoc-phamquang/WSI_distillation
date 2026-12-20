@@ -157,7 +157,7 @@ with tab_own:
             sm = long.groupby("model").prob.agg(mean="mean", sd="std", lo="min", hi="max").reindex(VARIANTS).reset_index()
             n_m, S = len(VARIANTS), len(seed_p[VARIANTS[0]])
             sm["xi"] = range(n_m)   # vị trí cột trên trục số; sm đã theo thứ tự VARIANTS
-            long["xi"] = long.model.map({v: i for i, v in enumerate(VARIANTS)}) + (long.seed - (S - 1) / 2) * 0.05   # trải nhẹ các seed quanh tâm cột
+            long["xi"] = long.model.map({v: i for i, v in enumerate(VARIANTS)}) + (long.seed - (S - 1) / 2) * 0.03   # trải nhẹ các seed quanh tâm cột
             label_expr = "''"
             for i, v in reversed(list(enumerate(VARIANTS))):
                 label_expr = f"datum.value == {i} ? '{v}' : {label_expr}"
@@ -169,7 +169,7 @@ with tab_own:
                      + alt.Chart(sm).mark_tick(orient="horizontal", thickness=3, size=64, color="#c0392b").encode(x=x, y=alt.Y("mean:Q", **yax))          # gạch đỏ: trung bình
                      + alt.Chart(long).mark_point(filled=True, size=70, opacity=0.9, color="#3a6ea5").encode(                          # từng seed
                          x=x, y=alt.Y("prob:Q", **yax), tooltip=["model", "seed", alt.Tooltip("prob:Q", format=".3f")])
-                     + alt.Chart(sm).mark_text(align="left", dx=42, fontSize=14, fontWeight="bold", color="#c0392b").encode(
+                     + alt.Chart(sm).mark_text(align="left", dx=48, fontSize=14, fontWeight="bold", color="#c0392b").encode(
                          x=x, y=alt.Y("mean:Q", **yax), text=alt.Text("mean:Q", format=".3f"))                                          # số trung bình
                      + alt.Chart(pd.DataFrame({"t": [threshold]})).mark_rule(strokeDash=[5, 4], color="gray").encode(y=alt.Y("t:Q", **yax))
                      ).properties(height=380)
@@ -184,9 +184,9 @@ with tab_own:
             if pick in info_all.index:
                 if info_all.source[pick] != HELD_OUT:
                     st.caption(f"Ca {pick} không thuộc {HELD_OUT} nên đã nằm trong tập huấn luyện của các checkpoint; xác suất không dùng để đánh giá.")
-                for col, kind, name in zip(st.columns(3), ("ct_right", "ct_left", "wsi"), ("Thận phải", "Thận trái", "WSI (chỉ dùng khi huấn luyện)")):
-                    img = os.path.join("images", "cases", f"{pick}_{kind}.jpg")
-                    if os.path.exists(img):
-                        col.image(img, caption=name, width=260)
+                shown = [(os.path.join("images", "cases", f"{pick}_{k}.jpg"), n) for k, n in
+                         (("ct_right", "Thận phải"), ("ct_left", "Thận trái"), ("wsi", "WSI (chỉ dùng khi huấn luyện)"))]
+                shown = [(f, n) for f, n in shown if os.path.exists(f)]
+                st.image([f for f, _ in shown], caption=[n for _, n in shown], width=400)   # xếp liền nhau, to hơn
             else:
                 st.info("Ca mới: chưa có ảnh minh họa và chưa có kết quả thầy WSI.")

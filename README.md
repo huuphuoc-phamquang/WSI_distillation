@@ -118,15 +118,17 @@ streamlit run app.py
 Demo chạy trực tiếp bốn checkpoint thật (`checkpoints/student_*.pt`, ensemble 5 seed mỗi cấu hình) và có hai tab:
 
 - **Chẩn đoán một ca:** chỉ dùng 50 ca CPTAC (kiểm định ngoài, không tham gia huấn luyện). Chọn mã ca, hoặc chọn nhanh một trong sáu ca minh họa: ca đúng u lớn độ cao, ca đúng u nhỏ độ thấp, hai ca CT sai nhưng WSI đúng, ca cả CT lẫn WSI đều sai, và ca Renal-Net không tìm thấy u. Giao diện hiển thị ảnh đầu vào (lát CT của cả hai bên thận kèm viền u và thận, cùng ảnh thu nhỏ WSI của bệnh nhân), xác suất độ cao của bốn cấu hình CT `A_pair`, `B_pair`, `A_all`, `B_all` (chạy trực tiếp từ checkpoint, không đọc kết quả tính sẵn) và của thầy WSI (chỉ có kết quả tính sẵn), nhãn thật (bật hoặc tắt), huy hiệu Đúng hoặc Sai theo ngưỡng, và cho tải kết quả về dạng JSON. Ca u nhỏ (không quá 40 mm) hoặc ca Renal-Net không tìm thấy u có cảnh báo riêng.
-- **Dữ liệu riêng:** tải vector hoặc ma trận đặc trưng CT (`.npy`, 512 chiều); bảng hiện xác suất của cả bốn mô hình (`A_pair`, `B_pair`, `A_all`, `B_all`) chạy trực tiếp. Nếu đặc trưng trùng một ca trong dữ liệu, demo tự nhận mã ca, hiện nhãn thật, ảnh CT, WSI và kết quả thầy WSI tính sẵn; ca mới chỉ có xác suất của bốn mô hình. Có sẵn 10 file mẫu trong `sample_predict/npy/` (mỗi ca CPTAC một file, tên file là mã ca, ví dụ `C3L-02202.npy`), không trùng với 12 ca của `sample_predict.csv`: 4 ca tốt, 4 ca trung bình và 2 ca phân vân (bảng bên dưới). Thanh bên có thanh trượt đổi ngưỡng quyết định.
+- **Dữ liệu riêng:** tải vector hoặc ma trận đặc trưng CT (`.npy`, 512 chiều); bảng hiện xác suất của cả bốn mô hình (`A_pair`, `B_pair`, `A_all`, `B_all`) chạy trực tiếp. Nếu đặc trưng trùng một ca trong dữ liệu, demo tự nhận mã ca, hiện nhãn thật, ảnh CT, WSI và kết quả thầy WSI tính sẵn; ca mới chỉ có xác suất của bốn mô hình. Có sẵn 10 file mẫu trong `sample_predict/npy/` (mỗi ca CPTAC một file, tên file là mã ca, ví dụ `C3N-00380.npy`), không trùng với 12 ca của `sample_predict.csv`: 4 ca tốt, 4 ca trung bình và 2 ca phân vân (bảng bên dưới). Thanh bên có thanh trượt đổi ngưỡng quyết định.
 
 Phân nhóm các file mẫu (xác suất ở ngưỡng 0.5, trung bình 5 seed; Đúng hoặc Sai tính theo nhãn thật):
 
 | Nhóm | Tiêu chí | Ca |
 |---|---|---|
-| Tốt | cả bốn mô hình đều đúng, xác suất chưa quá sát 0 hoặc 1 | `C3L-02202`, `C3N-02263`, `C3N-00305`, `C3N-00194` |
-| Trung bình | bốn mô hình bất đồng, đúng hai trên bốn | `C3N-01654`, `C3L-01464`, `C3N-03019`, `C3N-02265` |
-| Phân vân | xác suất trung bình của các mô hình đều sát ngưỡng 0.5 | `C3N-00494`, `C3N-01905` |
+| Tốt | cả bốn mô hình đều đúng | `C3N-00380`, `C3L-01465`, `C3L-00766`, `C3N-00305` |
+| Trung bình | bốn mô hình bất đồng (đúng một hoặc hai trên bốn) | `C3L-01464`, `C3L-01352`, `C3N-00494`, `C3L-00812` |
+| Phân vân | xác suất các mô hình nằm sát ngưỡng 0.5 (khoảng 0.24 đến 0.69) | `C3L-00610`, `C3L-02841` |
+
+Các ca được chọn ưu tiên ảnh tiêu bản WSI lớn (nhiều mô, ảnh cao); `C3N-00305` và `C3N-00494` có tiêu bản gồm nhiều mảnh nhỏ xếp thành dải nên ảnh dẹt hơn.
 
 Thư mục `images/cases/` còn chứa ảnh của ca TCGA nhưng demo không dùng. Demo nhận đặc trưng CT đã trích, chưa nhận ảnh DICOM hay NIfTI thô.
 
