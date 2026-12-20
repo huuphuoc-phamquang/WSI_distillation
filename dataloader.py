@@ -72,6 +72,37 @@ def load_ct_features(path, agg="mean"):
     return {c: f(vs, axis=0) for c, vs in by.items()}
 
 
+def read_npy_features(file, d_in):
+    """Đọc file .npy do người dùng tải lên: không dùng pickle, chỉ nhận số hữu hạn, dạng (d_in,) hoặc (n, d_in).
+    Trả về (mảng float32 (n, d_in), None) hoặc (None, thông báo lỗi)."""
+    try:
+        arr = np.load(file, allow_pickle=False)
+    except Exception as e:
+        return None, f"Không đọc được file .npy: {e}"
+    if arr.dtype.kind not in "fiu":
+        return None, f"Cần mảng số, file có kiểu {arr.dtype}."
+    if arr.ndim not in (1, 2):
+        return None, f"Cần mảng 1 hoặc 2 chiều, file có {arr.ndim} chiều."
+    arr = np.atleast_2d(arr).astype(np.float32)
+    if arr.shape[1] != d_in:
+        return None, f"Đặc trưng cần {d_in} chiều, file có {arr.shape[1]} chiều."
+    if not np.isfinite(arr).all():
+        return None, "File có giá trị NaN hoặc vô cùng."
+    return arr, None
+
+
+def match_cases(arr, feats, tol=1e-4):
+    """Với mỗi dòng của arr, trả về case_id có đặc trưng trùng trong feats (sai lệch lớn nhất < tol), hoặc None."""
+    ids = list(feats)
+    F = np.stack([feats[c] for c in ids])
+    out = []
+    for row in arr:
+        d = np.abs(F - row).max(1)
+        j = int(d.argmin())
+        out.append(ids[j] if d[j] < tol else None)
+    return out
+
+
 class _PermBatches:
     """Mỗi epoch hoán vị ngẫu nhiên các chỉ số rồi cắt batch; bỏ batch nhỏ hơn min_size."""
 

@@ -25,16 +25,19 @@ WSI_distillation/
 ├── utils.py                  seed, entropy, trọng số w(H_t), bootstrap AUC
 ├── train.py                  huấn luyện thầy và trò (--stage teacher | student | all)
 ├── inference.py              dự đoán từ CSV danh sách ca và checkpoint
+├── app.py                    demo Streamlit chạy mô hình thật
 ├── sample_predict/
-│   └── sample_predict.csv    ví dụ CSV đầu vào cho inference.py (12 ca CPTAC có nhãn)
+│   ├── sample_predict.csv    ví dụ CSV đầu vào cho inference.py (12 ca CPTAC có nhãn)
+│   └── npy/                  10 file .npy mẫu (mỗi ca CPTAC một file, tên file là mã ca; 4 tốt, 4 trung bình, 2 phân vân) cho tab Dữ liệu riêng của demo
 ├── images/
 │   ├── auc_2x2.png           kết quả thiết kế 2x2
+│   ├── cases/                ảnh minh họa đầu vào của 219 ca TCGA và CPTAC (<case_id>_ct_left.jpg, <case_id>_ct_right.jpg, <case_id>_wsi.jpg)
 │   └── data/
 │       ├── cohort.csv        case_id, source, label của TCGA, CPTAC, KiTS23
 │       ├── ct_features.npz   đặc trưng CT Med3D (512 chiều) của 527 ca
 │       ├── teacher/          nhãn mềm của thầy (teacher_oof.npz, teacher_nested.npz)
 │       └── wsi_features/     đặc trưng patch UNI2-h (*.h5), không kèm theo repo
-├── checkpoints/student.pt    trò B_all đã huấn luyện
+├── checkpoints/              student_<cấu hình>.pt (A_pair, B_pair, A_all, B_all), mỗi file là ensemble 5 seed
 ├── output/                   kết quả chạy (metrics, dự đoán)
 └── requirements.txt
 ```
@@ -85,7 +88,7 @@ Lệnh này huấn luyện bốn cấu hình của thiết kế 2x2, mỗi cấu
 - `A_all`: chỉ nhãn cứng, thêm KiTS23.
 - `B_all`: chưng cất và thêm KiTS23.
 
-Kết quả ghi vào `output/student_metrics.json` và `output/predictions.csv`. Checkpoint của `B_all` được lưu vào `checkpoints/student.pt`, huấn luyện trên toàn bộ TCGA và KiTS23. Lần chạy thử mất khoảng 14 phút trên GPU.
+Kết quả ghi vào `output/student_metrics.json` và `output/predictions.csv`. Mỗi cấu hình có một checkpoint `checkpoints/student_<cấu hình>.pt` (khoảng 5 MB) chứa 5 mô hình, mỗi seed một mô hình, huấn luyện trên toàn bộ TCGA (cộng KiTS23 với `A_all` và `B_all`). Khi suy luận, xác suất là trung bình của 5 mô hình. Lần chạy thử mất khoảng 14 phút trên GPU.
 
 Giai đoạn thầy (cần đặc trưng WSI):
 
@@ -100,12 +103,34 @@ Mọi siêu tham số (epoch, learning rate, nhiệt độ T, lambda, `feat_loss
 ## 6. Suy luận
 
 ```bash
-python inference.py --csv sample_predict/sample_predict.csv
+python inference.py --csv sample_predict/sample_predict.csv              # cấu hình mặc định B_all
+python inference.py --csv sample_predict/sample_predict.csv --variant A_pair   # chọn cấu hình khác
 ```
 
 CSV đầu vào cần cột `case_id`; cột `label` là tùy chọn và dùng để in AUC. Kết quả ghi vào `output/predictions_inference.csv` gồm `case_id`, `prob_high`, `pred_high` (ngưỡng 0.5, đổi bằng `--threshold`). Ví dụ chạy trên 12 ca CPTAC trong `sample_predict.csv` cho AUC 0.694. Mẫu chỉ có 12 ca nên con số này chỉ để minh họa luồng chạy.
 
-## 7. Kết quả
+## 7. Demo
+
+```bash
+streamlit run app.py
+```
+
+Demo chạy trực tiếp bốn checkpoint thật (`checkpoints/student_*.pt`, ensemble 5 seed mỗi cấu hình) và có hai tab:
+
+- **Chẩn đoán một ca:** chỉ dùng 50 ca CPTAC (kiểm định ngoài, không tham gia huấn luyện). Chọn mã ca, hoặc chọn nhanh một trong sáu ca minh họa: ca đúng u lớn độ cao, ca đúng u nhỏ độ thấp, hai ca CT sai nhưng WSI đúng, ca cả CT lẫn WSI đều sai, và ca Renal-Net không tìm thấy u. Giao diện hiển thị ảnh đầu vào (lát CT của cả hai bên thận kèm viền u và thận, cùng ảnh thu nhỏ WSI của bệnh nhân), xác suất độ cao của bốn cấu hình CT `A_pair`, `B_pair`, `A_all`, `B_all` (chạy trực tiếp từ checkpoint, không đọc kết quả tính sẵn) và của thầy WSI (chỉ có kết quả tính sẵn), nhãn thật (bật hoặc tắt), huy hiệu Đúng hoặc Sai theo ngưỡng, và cho tải kết quả về dạng JSON. Ca u nhỏ (không quá 40 mm) hoặc ca Renal-Net không tìm thấy u có cảnh báo riêng.
+- **Dữ liệu riêng:** tải vector hoặc ma trận đặc trưng CT (`.npy`, 512 chiều); bảng hiện xác suất của cả bốn mô hình (`A_pair`, `B_pair`, `A_all`, `B_all`) chạy trực tiếp. Nếu đặc trưng trùng một ca trong dữ liệu, demo tự nhận mã ca, hiện nhãn thật, ảnh CT, WSI và kết quả thầy WSI tính sẵn; ca mới chỉ có xác suất của bốn mô hình. Có sẵn 10 file mẫu trong `sample_predict/npy/` (mỗi ca CPTAC một file, tên file là mã ca, ví dụ `C3L-02202.npy`), không trùng với 12 ca của `sample_predict.csv`: 4 ca tốt, 4 ca trung bình và 2 ca phân vân (bảng bên dưới). Thanh bên có thanh trượt đổi ngưỡng quyết định.
+
+Phân nhóm các file mẫu (xác suất ở ngưỡng 0.5, trung bình 5 seed; Đúng hoặc Sai tính theo nhãn thật):
+
+| Nhóm | Tiêu chí | Ca |
+|---|---|---|
+| Tốt | cả bốn mô hình đều đúng, xác suất chưa quá sát 0 hoặc 1 | `C3L-02202`, `C3N-02263`, `C3N-00305`, `C3N-00194` |
+| Trung bình | bốn mô hình bất đồng, đúng hai trên bốn | `C3N-01654`, `C3L-01464`, `C3N-03019`, `C3N-02265` |
+| Phân vân | xác suất trung bình của các mô hình đều sát ngưỡng 0.5 | `C3N-00494`, `C3N-01905` |
+
+Thư mục `images/cases/` còn chứa ảnh của ca TCGA nhưng demo không dùng. Demo nhận đặc trưng CT đã trích, chưa nhận ảnh DICOM hay NIfTI thô.
+
+## 8. Kết quả
 
 Kết quả của `python train.py --stage student` (`output/student_metrics.json`). TCGA là AUC ngoài fold (CV 5-fold, trung bình 5 seed), CPTAC là kiểm định ngoài. Trong ngoặc vuông là khoảng tin cậy 95% bằng bootstrap 2.000 lần.
 
@@ -121,10 +146,10 @@ Kết quả của `python train.py --stage student` (`output/student_metrics.jso
 
 ![Thiết kế 2x2](images/auc_2x2.png)
 
-## 8. Hạn chế
+## 9. Hạn chế
 
 - Chưng cất cải thiện nhẹ nhưng không có ý nghĩa thống kê, và `B_all` vẫn chưa vượt mốc hai biến kích thước khối u của báo cáo (0.698 nội bộ, 0.770 CPTAC; mốc này không được tính trong repo).
 - Siêu tham số (T = 2, lambda_1 = 1, lambda_2 = 0.5) được cố định như trong các thí nghiệm gốc, repo này không tự chọn lại bằng CV bên trong.
-- Checkpoint là mô hình của seed đầu tiên, nên dự đoán của nó khác nhẹ so với trung bình 5 seed trong bảng kết quả.
-- Demo giao diện (Gradio hoặc Streamlit) và nhận ảnh CT thô chưa có.
+- Thầy WSI không có checkpoint (chỉ lưu nhãn mềm), nên trong demo chỉ có kết quả tính sẵn cho các ca đã có trong dữ liệu.
+- Demo chưa nhận ảnh CT thô (DICOM, NIfTI); đầu vào là đặc trưng CT đã trích.
 - Khoảng tin cậy trên CPTAC rộng vì chỉ có 16 ca độ cao.

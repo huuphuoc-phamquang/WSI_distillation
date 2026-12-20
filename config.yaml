@@ -49,8 +49,8 @@ student:                                     # MLP trên đặc trưng CT 3D
     A_all: {kd: false, unpaired: true}
     B_all: {kd: true, unpaired: true}
   reference: {B_pair: A_pair, B_all: A_all}  # mô hình gốc để tính hiệu AUC và Gap
-  final_variant: B_all                       # cấu hình được lưu thành checkpoint
-  checkpoint: checkpoints/student.pt
+  final_variant: B_all                       # cấu hình mặc định của inference.py
+  checkpoint: checkpoints/student_{variant}.pt   # mỗi cấu hình một checkpoint
 
 evaluation:
   n_boot: 2000

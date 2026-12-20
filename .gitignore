@@ -4,6 +4,6 @@ output/*
 !output/.gitkeep
 checkpoints/*
 !checkpoints/.gitkeep
-!checkpoints/student.pt
+!checkpoints/student_*.pt
 images/data/wsi_features/*
 !images/data/wsi_features/.gitkeep

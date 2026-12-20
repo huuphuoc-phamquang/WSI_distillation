@@ -214,7 +214,7 @@ def run_student(cfg, device):
           f"thầy: nội bộ {t_int:.3f}, ngoài {t_ext:.3f}", flush=True)
 
     S = s["n_seeds"]
-    p_oof, p_ext, states = {}, {}, {}
+    p_oof, p_ext, states = {}, {}, {}   # states[cấu hình] = trạng thái của mô hình cuối ở từng seed
     for name, v in s["variants"].items():
         t0 = time.time()
         X_ex, y_ex = (Xk, yk) if v["unpaired"] else (None, None)
@@ -226,8 +226,7 @@ def run_student(cfg, device):
                                                  U[tr], X_ex, y_ex, [X[va]], seed + 100 * k + i, cfg, device)[0][0]
             (p_ext[name][i],), st = fit_student(v["kd"], X, y, oof["tcga_logits"], oof["tcga_entropy"], U,
                                                 X_ex, y_ex, [Xe], seed + 9000 + i, cfg, device)
-            if i == 0:
-                states[name] = st
+            states.setdefault(name, []).append(st)
         print(f"  {name}: OOF {roc_auc_score(y, p_oof[name].mean(0)):.3f} | "
               f"CPTAC {roc_auc_score(ye, p_ext[name].mean(0)):.3f} | {time.time() - t0:.0f}s", flush=True)
 
@@ -258,11 +257,10 @@ def run_student(cfg, device):
         gap = f"{r['gap_internal']:.2f}" if "gap_internal" in r else "--"
         print(f"{name:<10} {ci(r['internal']):<24} {ci(r['external']):<24} {dlt('internal'):>8} {dlt('external'):>8} {gap:>9}")
 
-    final = s["final_variant"]
     os.makedirs(os.path.dirname(s["checkpoint"]) or ".", exist_ok=True)
-    torch.save({**states[final], "variant": final}, s["checkpoint"])
-    print(f"\nĐã lưu checkpoint '{final}' (học trên toàn bộ TCGA"
-          f"{' + ' + d['unpaired_source'] if s['variants'][final]['unpaired'] else ''}) vào {s['checkpoint']}")
+    for name, st in states.items():   # mỗi cấu hình một checkpoint chứa n_seeds mô hình, học trên toàn bộ TCGA (và KiTS23 nếu có)
+        torch.save({"variant": name, "members": st}, s["checkpoint"].format(variant=name))   # ensemble của mọi seed
+    print(f"\nĐã lưu {len(states)} checkpoint: " + ", ".join(s["checkpoint"].format(variant=n) for n in states))
 
 
 def main():
