@@ -1,0 +1,57 @@
+# Cấu hình chung cho train.py và inference.py. Mọi siêu tham số nằm ở đây.
+seed: 2026
+device: auto            # auto | cpu | cuda
+
+data:
+  cohort_csv: images/data/cohort.csv         # case_id, source, label (1 = độ cao 3-4)
+  ct_features: images/data/ct_features.npz   # keys, feats: đặc trưng Med3D ResNet-18 (512 chiều)
+  wsi_dir: images/data/wsi_features          # <case_id>*.h5 với feats (N, 1536) và blur (N,)
+  ct_agg: mean                               # cách gộp hai thận khi key có dạng case|side
+  internal_source: TCGA                      # nguồn dùng cho CV 5-fold
+  external_source: CPTAC                     # kiểm định ngoài
+  unpaired_source: KiTS23                    # chỉ có CT, không có WSI
+
+teacher:                                     # Gated ABMIL trên đặc trưng patch UNI2-h
+  n_folds: 5
+  n_seeds: 3
+  epochs: 35
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  grad_accum: 4
+  max_train_patches: 4096
+  patch_dropout: 0.20
+  blur_threshold: 50.0
+  in_dim: 1536
+  hidden_dim: 256
+  attn_dim: 128
+  out_dir: output/teacher
+
+student:                                     # MLP trên đặc trưng CT 3D
+  teacher_dir: images/data/teacher           # thư mục chứa teacher_oof.npz và teacher_nested.npz
+  n_seeds: 5
+  epochs: 100
+  batch_size: 32
+  lr: 1.0e-3
+  weight_decay: 1.0e-2
+  hidden_dim: 128
+  dropout: 0.3
+  in_dropout: 0.2
+  temperature: 2.0                           # T trong L_KD = T^2 * KL
+  kd_weight: 1.0                             # lambda_1
+  kd_confidence_weight: true                 # nhân w(H_t) = 1 - H_t, chuẩn hóa trong từng lớp
+  feat_loss: none                            # none | cosine | infonce | mse (L_feat với đích UNI2-h trung bình)
+  feat_weight: 0.5                           # lambda_2
+  infonce_tau: 0.1
+  source_balance: true                       # cân 50/50 giữa ca ghép cặp và ca chỉ có CT
+  variants:                                  # thiết kế 2x2: chưng cất x dữ liệu CT không ghép cặp
+    A_pair: {kd: false, unpaired: false}
+    B_pair: {kd: true, unpaired: false}
+    A_all: {kd: false, unpaired: true}
+    B_all: {kd: true, unpaired: true}
+  reference: {B_pair: A_pair, B_all: A_all}  # mô hình gốc để tính hiệu AUC và Gap
+  final_variant: B_all                       # cấu hình được lưu thành checkpoint
+  checkpoint: checkpoints/student.pt
+
+evaluation:
+  n_boot: 2000
+  output_dir: output

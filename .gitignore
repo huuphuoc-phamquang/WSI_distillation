@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+output/*
+!output/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
+!checkpoints/student.pt
+images/data/wsi_features/*
+!images/data/wsi_features/.gitkeep
